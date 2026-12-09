@@ -1,7 +1,10 @@
 import { Request, Response } from "express";
 import provider from "../../provider.js";
 import bcrypt from "bcrypt";
-import { findUserByUsernameWithCredentials } from "#/db/users.js";
+import {
+  findUserByUsernameWithCredentials,
+  isUserHasClientAccess,
+} from "#/db/users.js";
 import { getMfaSecret } from "#/db/mfa.js";
 import { decryptSecret } from "#/lib/crypto.js";
 import { appRedis } from "#/lib/redis.js";
@@ -33,6 +36,19 @@ export async function loginSubmit(req: Request, res: Response, details: any) {
     return res.render("interaction/login", {
       uid: details.uid,
       error: "Invalid username or password",
+    });
+  }
+
+  const client = await provider.Client.find(details.params.client_id);
+  if (!client) {
+    throw new Error("Invalid OIDC client");
+  }
+  const isAllowed = await isUserHasClientAccess(user.id, client.clientId);
+
+  if (!isAllowed) {
+    return res.render("interaction/login", {
+      uid: details.uid,
+      error: "You are not authorized to access this application.",
     });
   }
 
