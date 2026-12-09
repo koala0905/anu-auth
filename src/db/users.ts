@@ -77,3 +77,21 @@ export async function findUserById(sub: string): Promise<User | null> {
   );
   return rows[0] || null;
 }
+
+export async function isUserHasClientAccess(
+  userId: string,
+  clientId: string,
+): Promise<boolean> {
+  const { rows } = await pool.query(
+    `
+    SELECT 1
+    FROM user_clients
+	  LEFT JOIN clients ON clients.id = user_clients.client_id
+    WHERE user_id = $1 AND clients.client_id = $2
+    LIMIT 1;
+    `,
+    [userId, clientId],
+  );
+
+  return rows.length > 0;
+}
